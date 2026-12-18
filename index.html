@@ -1,0 +1,533 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OqUggJNbekATjjepn/cw4XNTA1yiEQTd2CrGWim07cA='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>GlassTriage</title><style>
+:root{--bg:#0a0f15;--panel:#111923;--line:#243244;--text:#dbe4ee;--dim:#8fa3b8;--accent:#4cc2ff;--critical:#ff4d5e;--high:#ff9f43;--medium:#f7d154;--low:#6fcf97}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0 auto;max-width:1100px;padding:16px;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,sans-serif}
+h1{margin:0;letter-spacing:.04em}h1 span{color:var(--accent)}h2{font-size:15px;margin:0 0 10px}h3{font-size:15px;margin:0 0 4px}
+.dim,.meta,.axis,#status,#count{color:var(--dim)}
+.panel,#drop{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin:12px 0}
+#drop{border-style:dashed;text-align:center}#drop.over{border-color:var(--accent)}
+button,select,input,textarea{background:#172230;color:inherit;border:1px solid var(--line);border-radius:6px;padding:7px 12px;font:inherit}
+button{cursor:pointer}:focus-visible{outline:2px solid var(--accent)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}textarea{width:100%}input[type=search]{flex:1;min-width:180px}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:10px;padding:12px}
+.card b{display:block;font-size:26px}.card.critical{border-top-color:var(--critical)}.card.high{border-top-color:var(--high)}.card.medium{border-top-color:var(--medium)}
+.bars{display:flex;gap:2px;height:120px;border-bottom:1px solid var(--line)}.col{flex:1;display:flex;flex-direction:column;justify-content:flex-end}
+.col i{display:block}.ok{background:#3d6485}.no{background:var(--critical)}.axis{display:flex;justify-content:space-between;font-size:11px;gap:8px}
+.ip{display:grid;grid-template-columns:minmax(120px,240px) 1fr 50px;gap:10px;width:100%;border:0;background:none;text-align:left;align-items:center;padding:4px 0}
+.track i{display:block;height:8px;background:var(--high);border-radius:4px}
+.a{border:1px solid var(--line);border-left:4px solid var(--low);border-radius:8px;padding:10px 14px;margin:10px 0;overflow-wrap:anywhere}
+.a.critical{border-left-color:var(--critical)}.a.high{border-left-color:var(--high)}.a.medium{border-left-color:var(--medium)}
+.a p{margin:6px 0}li{margin:3px 0}.badge{font-size:11px;text-transform:uppercase;border:1px solid;border-radius:4px;padding:1px 6px}
+.critical .badge{color:var(--critical)}.high .badge{color:var(--high)}.medium .badge{color:var(--medium)}
+pre{white-space:pre-wrap;word-break:break-all;color:var(--dim);font-size:12px}summary{cursor:pointer;color:var(--accent)}
+@media print{:root{--bg:#fff;--panel:#fff;--line:#bbb;--text:#111;--dim:#444;--accent:#05527a;--critical:#b00020;--high:#a85400;--medium:#7a5d00}
+*{print-color-adjust:exact;-webkit-print-color-adjust:exact}#drop,.controls,.row{display:none!important}.a{break-inside:avoid}}
+</style></head><body>
+<h1>Glass<span>Triage</span></h1>
+<div class="dim">Log triage for site owners. Your logs are processed in this browser and are not uploaded.</div>
+<section class="panel controls"><details><summary>What GlassTriage does</summary>
+<p>GlassTriage helps website owners and admins find signs of attack in their logs. Add web server, CDN, load balancer, error, login, FTP or WordPress logs, and it reads them in your browser. It lists what looks suspicious, ranked by severity, with matching lines and plain-English next steps.</p>
+<ul>
+<li><b>Web attacks:</b> SQL injection, cross-site scripting, path traversal, command injection, sensitive file probing, scanner tools, directory scanning, traffic floods and ModSecurity firewall matches.</li>
+<li><b>Login attacks:</b> brute force, password spraying, success after repeated failures, direct root logins, failed sudo, new accounts and new admin rights.</li>
+<li><b>WordPress:</b> login and XML-RPC abuse, username enumeration, PHP requests in the uploads folder and signs of a web shell.</li>
+<li><b>Reporting:</b> activity timeline, top flagged IPs, search and filters, IP allowlist, data masking, and CSV or PDF export.</li>
+</ul>
+<p class="dim">It reviews logs you already have. It does not monitor your site live or block attacks, and an empty result does not prove the site is clean. Unzip .gz files first.</p>
+</details>
+<details><summary>Logs it can read</summary>
+<ul><li>Apache and Nginx access logs (common, combined and vhost_combined)</li><li>Plesk, cPanel, LiteSpeed and Traefik access logs (common or combined format)</li><li>IIS (W3C) logs</li><li>JSON lines web logs</li><li>Caddy JSON logs</li><li>Cloudflare log exports (JSON)</li><li>Amazon CloudFront standard logs</li><li>AWS Application Load Balancer logs</li><li>Nginx error logs</li><li>Apache error logs, including ModSecurity messages</li><li>Linux auth.log and secure (SSH, SFTP and sudo)</li><li>Windows Security log (CSV export)</li><li>cPanel login_log</li><li>FTP (vsftpd) logs</li><li>WordPress debug.log</li></ul></details>
+</section>
+<div id="drop"><p>Drop web, CDN, error, login, FTP or WordPress debug logs here (50 MB total)</p>
+<div class="row" style="justify-content:center"><input type="file" id="pick" multiple aria-label="Choose log files"><button id="demo">Load sample logs</button></div></div>
+<details class="panel controls"><summary>Allowlist trusted IPs</summary>
+<p class="dim">One IP or IPv4 range (such as 192.0.2.0/24) per line. All activity from these addresses is hidden, so add only addresses you control.</p>
+<textarea id="allow" rows="3" aria-label="Trusted IPs"></textarea><button id="apply">Apply</button></details>
+<div id="status" role="status"></div>
+<main id="results" hidden>
+<div class="row panel"><label><input type="checkbox" id="mask"> Mask sensitive data</label><span style="flex:1"></span><button id="csv">Export CSV</button><button id="pdf">Save as PDF</button></div>
+<div id="cards"></div>
+<section class="panel"><h2>Activity over time <span class="dim">(red = flagged)</span></h2><div id="timeline"></div></section>
+<section class="panel"><h2>Top flagged addresses <span class="dim">(flagged events; select to filter)</span></h2><div id="ips"></div></section>
+<section class="panel" id="alerts"><h2>Alerts</h2>
+<div class="row"><input type="search" id="q" placeholder="Search alerts and evidence" aria-label="Search">
+<select id="sev" aria-label="Severity"><option value="">All severities</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option></select>
+<select id="kind" aria-label="Log type"><option value="">All log types</option><option value="web">Web</option><option value="auth">Login</option><option value="php">WordPress debug</option></select></div>
+<p id="count"></p><div id="list"></div></section>
+</main>
+<footer class="dim" style="border-top:1px solid var(--line);margin-top:24px;padding-top:12px;font-size:12px">
+<b>Disclaimer:</b> GlassTriage is provided "as is" for informational purposes, without warranty of any kind. Alerts are leads to verify, not proof of an attack, and the tool can miss attacks or raise false alarms. An empty result does not mean your site is secure. It is not a substitute for a professional security assessment or incident response. Analyze only logs you are authorized to access. Data masking may not catch every sensitive value, so review exports before sharing them. You are responsible for any actions you take based on the results.
+<div style="margin-top:8px">Built by James Adegbulu</div>
+</footer>
+<script>const GT = (() => {
+const MON = {Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+const MAXLINE = 8000;
+const num = v => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : null; };
+
+function tz(s){ const m=/([+-])(\d\d):?(\d\d)/.exec(s||''); return m ? (m[1]==='-'?-1:1)*(+m[2]*60 + +m[3])*60000 : 0; }
+
+const COMBINED = /^(\S+) \S+ (\S+) \[(\d\d)\/(\w{3})\/(\d{4}):(\d\d):(\d\d):(\d\d) ([+-]\d{4})\] "((?:[^"\\]|\\.)*)" (\d{3}) (\S+)(?: "((?:[^"\\]|\\.)*)" "((?:[^"\\]|\\.)*)")?/;
+function combined(l){
+  const m = COMBINED.exec(l.replace(/^[\w.\-]+:\d{1,5} (?=\S+ \S+ \S+ \[)/,'')); if(!m) return null;
+  const [method='', ...rest] = m[10].split(' ');
+  if (/^HTTP\//.test(rest[rest.length-1]||'')) rest.pop();
+  return {kind:'web', ip:m[1], user:m[2], time:Date.UTC(+m[5],MON[m[4]],+m[3],+m[6],+m[7],+m[8]) - tz(m[9]),
+    method, path:rest.join(' '), status:+m[11], ua:m[14]||''};
+}
+
+function epoch(t){
+  if (!/^\d+(\.\d+)?$/.test(t)) return Date.parse(t);
+  const n=+t; return n>1e17 ? n/1e6 : n>1e14 ? n/1e3 : n<1e12 ? n*1000 : n;
+}
+function jsonLine(l){
+  let o; try { o = JSON.parse(l); } catch { return null; }
+  if (!o || typeof o !== 'object') return null;
+  const rq = o.request && typeof o.request === 'object' ? o.request : null; // Caddy
+  const pick = (...k) => { for (const x of k) if (o[x] !== undefined && o[x] !== null && o[x] !== '') return String(o[x]); return ''; };
+  const ip = pick('remote_addr','client_ip','clientIP','ClientIP','ip','remoteAddress') || String(rq?.client_ip || rq?.remote_ip || '');
+  let path = pick('request_uri','uri','path','url','ClientRequestURI') || String(rq?.uri || ''), method = pick('request_method','method','ClientRequestMethod','clientRequestHTTPMethodName') || String(rq?.method || '');
+  if (!path && o.clientRequestPath) path = o.clientRequestPath + (o.clientRequestQuery || '');
+  if (!path && typeof o.request === 'string') { const p = o.request.split(' '); method = p[0]; path = p[1]||''; }
+  if (!ip || !path) return null;
+  const agent = rq?.headers?.['User-Agent'];
+  return {kind:'web', ip, user:pick('remote_user','user'), time: epoch(pick('time_iso8601','timestamp','@timestamp','time','ts','EdgeStartTimestamp','datetime')),
+    method, path, status:num(pick('status','status_code','EdgeResponseStatus','edgeResponseStatus')),
+    ua:pick('http_user_agent','user_agent','userAgent','ClientRequestUserAgent') || String(Array.isArray(agent)?agent[0]:'')};
+}
+
+function iis(l, st){
+  if (l.startsWith('#Fields:')) { st.fields = l.slice(8).trim().split(/\s+/); return 'skip'; }
+  if (l.startsWith('#')) return 'skip';
+  if (!st.fields) return null;
+  const tab = l.includes('\t'), v = l.split(tab?'\t':' '); if (v.length !== st.fields.length) return null;
+  const o = Object.fromEntries(st.fields.map((f,i)=>[f, v[i]==='-'?'':v[i]]));
+  if (!o['c-ip']) return null;
+  return {kind:'web', ip:o['c-ip'], user:o['cs-username'], time:Date.parse(o.date+'T'+o.time+'Z'), method:o['cs-method'],
+    path:o['cs-uri-stem'] + (o['cs-uri-query'] ? '?'+o['cs-uri-query'] : ''), status:num(o['sc-status']), ua:(tab ? (o['cs(User-Agent)']||'').replace(/%20/g,' ') : (o['cs(User-Agent)']||'').replace(/\+/g,' '))};
+}
+
+function syslogTime(s){
+  if (/^\d{4}-/.test(s)) return Date.parse(s);
+  const m=/^(\w{3})\s+(\d+) (\d\d):(\d\d):(\d\d)/.exec(s), now=new Date();
+  let t = new Date(now.getFullYear(), MON[m[1]], +m[2], +m[3], +m[4], +m[5]).getTime();
+  if (t > now.getTime()+86400000) t = new Date(now.getFullYear()-1, MON[m[1]], +m[2], +m[3], +m[4], +m[5]).getTime();
+  return t;
+}
+const SYSLOG = /^(\d{4}-\d\d-\d\dT\S+|\w{3}\s+\d+ \d\d:\d\d:\d\d) \S+ ([\w\-\/.]+?)(?:\[\d+\])?: (.*)$/;
+function authLog(l){
+  const m = SYSLOG.exec(l); if(!m) return null;
+  const [,ts,proc,msg] = m; const e = {kind:'auth', time:syslogTime(ts), ip:'', user:'', action:'other'};
+  let x;
+  if (proc.startsWith('sshd') && (x=/^(Failed|Accepted) (?:password|publickey|keyboard-interactive\S*) for (?:invalid user )?(.*) from (\S+) port \d+/.exec(msg)))
+    Object.assign(e, {action:x[1]==='Failed'?'fail':'success', user:x[2], ip:x[3]});
+  else if (proc==='sudo' && (x=/^\s*(\S+) : (.*?)COMMAND=(.*)$/.exec(msg)))
+    Object.assign(e, {action: /incorrect password|NOT in sudoers/.test(x[2]) ? 'sudofail':'sudo', user:x[1], command:x[3]});
+  else if (proc==='useradd' && (x=/new user: name=([^,]+)/.exec(msg))) Object.assign(e, {action:'newuser', user:x[1]});
+  else if ((x=/add '([^']+)' to group '(sudo|wheel|admin)'/.exec(msg))) Object.assign(e, {action:'privgroup', user:x[1]});
+  return e;
+}
+
+// cPanel login_log
+const CPANEL = /^\[(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) ([+-]\d{4})\] \w+ \[(\w+)\] (\S+) - (\S*) .*?(FAILED|SUCCESS(?:FUL)?|DEFERRED) LOGIN/;
+function cpanel(l){
+  const m = CPANEL.exec(l); if(!m) return null;
+  return {kind:'auth', time:Date.parse(m[1]+'T'+m[2]+'Z') - tz(m[3]), ip:m[5], user:m[6],
+    action: m[7]==='FAILED'?'fail': m[7].startsWith('SUCCESS')?'success':'other', service:m[4]};
+}
+
+const WPDEBUG = /^\[(\d\d)-(\w{3})-(\d{4}) (\d\d):(\d\d):(\d\d)[^\]]*\] (.*)$/;
+function wpDebug(l){
+  const m = WPDEBUG.exec(l); if(!m) return null;
+  return {kind:'php', ip:'', time:Date.UTC(+m[3],MON[m[2]],+m[1],+m[4],+m[5],+m[6]), msg:m[7]};
+}
+
+function csvRows(text){
+  const rows=[]; let row=[], cell='', q=false, line=1, start=1;
+  for (let i=0;i<text.length;i++){
+    const c=text[i];
+    if (c==='\n') line++;
+    if (q) { if (c==='"') { if (text[i+1]==='"') { cell+='"'; i++; } else q=false; } else cell+=c; }
+    else if (c==='"') q=true;
+    else if (c===',') { row.push(cell); cell=''; }
+    else if (c==='\n') { row.push(cell.replace(/\r$/,'')); rows.push({row,line:start}); row=[]; cell=''; start=line; }
+    else cell+=c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push({row,line:start}); }
+  return rows;
+}
+function windowsCsv(text, file){
+  const rows = csvRows(text); if (!rows.length) return null;
+  const head = rows[0].row.map(h=>h.replace(/^\uFEFF/,'').trim().toLowerCase());
+  const col = (...n) => head.findIndex(h=>n.includes(h));
+  const iId=col('event id','id','eventid'), iT=col('date and time','timecreated');
+  if (iId<0 || iT<0) return null;
+  const iU=col('targetusername'), iIp=col('ipaddress'), iMsg=col('message');
+  const events=[]; let skipped=0;
+  for (const {row,line} of rows.slice(1)){
+    if (row.length<2) continue;
+    const id=num(row[iId]); const msg = row[iMsg>=0?iMsg:row.length-1]||'';
+    const names=[...msg.matchAll(/Account Name:[ \t]*([^\r\n]*)/g)].map(m=>m[1].trim());
+    let user = iU>=0 ? row[iU] : (names[1]||names[0]||'');
+    let ip = iIp>=0 ? row[iIp] : (/Source Network Address:[ \t]*([^\r\n]*)/.exec(msg)?.[1]||'').trim();
+    if (ip==='-') ip='';
+    const time=Date.parse(row[iT]);
+    if (id===null || !(Math.abs(time)<4e14)) { skipped++; continue; }
+    let action = {4625:'fail',4624:'success',4720:'newuser',4732:'privgroup'}[id] || 'other';
+    if (id===4624) { const lt=/Logon Type:\s*(\d+)/.exec(msg)?.[1]; if (lt && !['2','3','10'].includes(lt)) action='other'; }
+    events.push({kind:'auth', time, ip, user, action, file, line, raw:`EventID ${id} ${row[iT]} user=${user} ip=${ip}`});
+  }
+  return {format:'Windows Security CSV', events, skipped};
+}
+
+const local = (y,mo,d,h,mi,s) => new Date(+y,mo,+d,+h,+mi,+s).getTime();
+const ALB = /^(?:https?|h2|grpcs|wss?) (\d{4}-\d\d-\d\dT\S+) \S+ (\S+):\d+ \S+ \S+ \S+ \S+ (\d{3}|-) \S+ \d+ \d+ "(\S+) (\S+) [^"]*" "([^"]*)"/;
+function alb(l){
+  const m = ALB.exec(l); if(!m) return null;
+  return {kind:'web', time:Date.parse(m[1]), ip:m[2], user:'', status:num(m[3]), method:m[4], path:m[5].replace(/^\w+:\/\/[^\/]+/,''), ua:m[6]};
+}
+// Error logs describe requests already in access logs, so they carry err:true to avoid skewing rate rules
+function errorEvent(time, ip, msg, request){
+  const bad = /user "?([^":]{1,64}?)"?(?::| was)? (?:password mismatch|was not found|not found|authentication failure)/i.exec(msg);
+  if (bad && ip) return {kind:'auth', time, ip, user:bad[1], action:'fail'};
+  const file = /(?:File does not exist|script '[^']*' not found|open\(\) ")\s*:?\s*([^",]+)/i.exec(msg);
+  const uri = /\[uri "([^"]*)"\]/.exec(msg) || /invalid URI path \(([^)]*)\)/i.exec(msg);
+  const [method='', path=''] = request ? request.split(' ') : ['', uri?.[1] || file?.[1] || ''];
+  return {kind: ip || request ? 'web' : 'server', err:true, time, ip, user:'', method, path, ua:'',
+    status: /No such file|File does not exist|not found or unable/i.test(msg) ? 404 : null, waf: /ModSecurity/i.test(msg)};
+}
+const NGERR = /^(\d{4})\/(\d\d)\/(\d\d) (\d\d):(\d\d):(\d\d) \[\w+\] \d+#\d+: (.*)$/;
+function nginxError(l){
+  const m = NGERR.exec(l); if(!m) return null;
+  // filenames and referrers are attacker text: if they forge a second client address, trust none
+  const ips = new Set([...m[7].matchAll(/, client: ([0-9a-fA-F.:]+)/g)].map(x=>x[1]));
+  return errorEvent(local(m[1],m[2]-1,m[3],m[4],m[5],m[6]), ips.size===1 ? [...ips][0] : '', m[7], /, request: "([^"]*)"/.exec(m[7])?.[1]);
+}
+const APERR = /^\[\w{3} (\w{3}) (\d\d) (\d\d):(\d\d):(\d\d)(?:\.\d+)? (\d{4})\] \[[\w:\-]*\] (.*)$/;
+function apacheError(l){
+  const m = APERR.exec(l); if(!m) return null;
+  const c = /\[(?:client|remote) ([0-9a-fA-F.:]+?)(?::\d+)?\]/.exec(m[7]);
+  return errorEvent(local(m[6],MON[m[1]],m[2],m[3],m[4],m[5]), c?.[1]||'', m[7]);
+}
+const FTP = /^\w{3} (\w{3})\s+(\d+) (\d\d):(\d\d):(\d\d) (\d{4}) \[pid \d+\] (?:\[([^\]]*)\] )?(CONNECT|OK LOGIN|FAIL LOGIN|\w[\w ]*?): Client "(?:::ffff:)?([^"]+)"/;
+function vsftpd(l){
+  const m = FTP.exec(l); if(!m) return null;
+  return {kind:'auth', time:local(m[6],MON[m[1]],m[2],m[3],m[4],m[5]), ip:m[9], user:m[7]||'', action:m[8]==='FAIL LOGIN'?'fail':m[8]==='OK LOGIN'?'success':'other'};
+}
+
+const PARSERS = [['AWS load balancer',alb],['Nginx error log',nginxError],['Apache error log',apacheError],['FTP (vsftpd) log',vsftpd],['Apache/Nginx combined',combined],['JSON lines',jsonLine],['IIS W3C',iis],['Linux auth log',authLog],['cPanel login_log',cpanel],['WordPress debug.log',wpDebug]];
+function parse(text, file='log'){
+  const header = text.slice(0,500).split('\n')[0];
+  const win = /event ?id|"id"/i.test(header) && header.includes(',') && !/^\s*[\[{]/.test(header) ? windowsCsv(text, file) : null;
+  if (win) return win;
+  let lines = text.split(/\r?\n/);
+  if (/^\s*\[\s*\{/.test(text)) { try { lines = JSON.parse(text).map(o=>JSON.stringify(o)); } catch {} }
+  const probe = lines.filter(Boolean).slice(0,200);
+  let best=null, score=0;
+  for (const [name,fn] of PARSERS){
+    const st={}; const n=probe.filter(l=>{try{const r=fn(l.slice(0,MAXLINE),st); return r && r!=='skip';}catch{return false;}}).length;
+    if (n>score) { best=[name,fn]; score=n; }
+  }
+  if (!best) return {format:'Unrecognized', events:[], skipped:probe.length};
+  const st={}, events=[]; let skipped=0;
+  lines.forEach((l,i)=>{
+    if (!l) return;
+    let e; try { e = best[1](l.slice(0,MAXLINE), st); } catch { e = null; }
+    if (e==='skip') return;
+    if (!e || !(Math.abs(e.time)<4e14)) { skipped++; return; }
+    e.raw=l.slice(0,500); e.line=i+1; e.file=file; events.push(e);
+  });
+  const cf = st.fields?.includes('x-edge-location');
+  return {format: cf ? 'Amazon CloudFront' : best[0], events, skipped};
+}
+
+/* ---------- detection ---------- */
+const LIMITS = {brute:[10,5], spray:[5,10], compromise:[5,15], flood:[300,1], notFound:[20,5], wp:[10,5]};
+function decode(s){
+  for (let i=0;i<2;i++) s = s.replace(/%([0-9a-f]{2})/gi,(_,h)=>String.fromCharCode(parseInt(h,16)));
+  return s.replace(/\+/g,' ').replace(/\/\*.{0,100}?\*\//g,' ').toLowerCase();
+}
+const SIGNATURES = [
+  ['SQL injection attempt', /union\s+(all\s+)?select|['"]\s*(or|and)\s+['"]?\w+['"]?\s*=|sleep\(\s*\d|benchmark\(|information_schema|;\s*drop\s+table/],
+  ['Cross-site scripting attempt', /<\s*script|javascript:|<[^>]{0,200}\son\w+\s*=|document\.cookie/],
+  ['Path traversal attempt', /\.\.[\/\\]|\.%2e\/|\/etc\/(passwd|shadow)|php:\/\/(filter|input)|windows[\/\\]win\.ini/],
+  ['Command injection attempt', /(;|\||&&|`|\$\()\s*(cat|wget|curl|whoami|uname|nc|bash|sh)\b|\$\{jndi:/]
+];
+const PROBE = /\/(\.env|\.git\/|\.aws\/|wp-config\.php[.~]|phpmyadmin|phpinfo\.php|backup\.(zip|sql|tar)|server-status|vendor\/phpunit)/;
+const SCANNER = /sqlmap|nikto|nmap|masscan|zgrab|wpscan|dirbuster|gobuster|nuclei|acunetix|feroxbuster/i;
+
+function burst(list, mins, min, keyFn){
+  // largest count (or distinct keys) inside any sliding window
+  const w=mins*60000, seen=new Map(); let j=0, best=0, a=0, b=0;
+  list.forEach((e,i)=>{
+    const k=keyFn?keyFn(e):i; seen.set(k,(seen.get(k)||0)+1);
+    while (e.time-list[j].time>w){ const o=keyFn?keyFn(list[j]):j; seen.get(o)>1?seen.set(o,seen.get(o)-1):seen.delete(o); j++; }
+    if (seen.size>best){ best=seen.size; a=j; b=i; }
+  });
+  return best>=min ? {n:best, hits:list.slice(a,b+1)} : null;
+}
+
+function detect(events){
+  const alerts=[];
+  const add=(severity,title,ip,hits,detail)=>alerts.push({severity,title,ip:ip||'local/unknown',count:hits.length,
+    first:hits[0].time,last:hits[hits.length-1].time,detail,hits,kind:hits[0].kind,evidence:(hits.length>5?[...hits.slice(0,4),hits[hits.length-1]]:hits).map(e=>`${e.file}:${e.line}  ${e.raw}`)});
+  const sorted=[...events].sort((a,b)=>a.time-b.time);
+  const byIp=new Map(), local=new Map();
+  const push=(m,k,v)=>{ if(!m.has(k)) m.set(k,[]); m.get(k).push(v); };
+
+  for (const e of sorted){
+    if (e.ip) push(byIp,e.ip,e);
+    if (e.kind==='web'){
+      const p=decode(e.path), target=p+' '+decode(e.ua||'');
+      for (const [name,re] of SIGNATURES) if (re.test(target)) push(local,name+'|'+e.ip,e);
+      if (e.waf) push(local,'Firewall rule triggered (ModSecurity)|'+e.ip,e);
+      if (PROBE.test(p)) push(local,'Sensitive file probing|'+e.ip,e);
+      if (SCANNER.test(e.ua)) push(local,'Known scanner tool|'+e.ip,e);
+      if (/[?&]author=\d+|\/wp-json\/wp\/v2\/users/.test(p)) push(local,'WordPress user enumeration|'+e.ip,e);
+      if (/\/wp-content\/uploads\/.*\.php/.test(p)) push(local,'PHP file requested in uploads folder|'+e.ip,e);
+    } else if (e.kind==='auth'){
+      if (e.action==='success' && e.user==='root') push(local,'Direct root login|'+e.ip,e);
+      if (e.action==='sudofail') push(local,'Failed or unauthorized sudo|'+e.user,e);
+      if (e.action==='newuser') push(local,'New account created|'+e.user,e);
+      if (e.action==='privgroup') push(local,'Account added to privileged group|'+e.user,e);
+    } else if (e.kind==='php'){
+      if (/wp-content\/uploads\/\S*\.php|eval\(\)'d code/i.test(e.msg)) push(local,'Possible web shell execution|',e);
+      if (/database error.*(syntax|union select)/i.test(e.msg)) push(local,'Database syntax errors (possible SQLi)|',e);
+    }
+  }
+  for (const [k,hits] of local){
+    const [title,who]=k.split('|'); const ok=hits.some(h=>h.status>=200&&h.status<300);
+    let sev='medium';
+    if (/injection|traversal|scripting/.test(title)) sev=ok?'high':'medium';
+    if (/probing|uploads folder/.test(title)) sev=ok?'critical':'medium';
+    if (/web shell/.test(title)) sev='critical';
+    if (/root|privileged/.test(title)) sev='high';
+    add(sev,title,hits[0].ip,hits,
+      /privileged|New account|sudo/.test(title)?`Account: ${who}`: ok?'At least one request returned success (2xx). Verify what was served.':'');
+  }
+
+  for (const [ip,list] of byIp){
+    const all=list.filter(e=>e.kind==='web');
+    // prefer access-log records; use error-log records only when they are all we have
+    const web=all.some(e=>!e.err)?all.filter(e=>!e.err):all;
+    const isLogin=e=>!e.err && e.method==='POST' && /\/wp-login\.php/.test(e.path) && !/action=(lostpassword|retrievepassword|resetpass|rp|logout|register|postpass)/i.test(e.path);
+    let r;
+    if ((r=burst(web.filter(e=>!e.err),LIMITS.flood[1],LIMITS.flood[0]))) add('high','Traffic flood',ip,r.hits,`${r.n} requests within 1 minute`);
+    if ((r=burst(web.filter(e=>e.status===404),LIMITS.notFound[1],LIMITS.notFound[0]))) add('medium','Directory scanning (404 burst)',ip,r.hits,`${r.n} not-found responses in 5 minutes`);
+    if ((r=burst(web.filter(e=>e.method==='POST'&&/\/xmlrpc\.php/.test(e.path)),LIMITS.wp[1],LIMITS.wp[0]))) add('high','XML-RPC abuse',ip,r.hits,`${r.n} POSTs in 5 minutes`);
+    // WordPress answers a failed login with 200 and a successful one with 302
+    const attempts=[...list.filter(e=>e.kind==='auth'&&(e.action==='fail'||e.action==='success')),
+      ...web.filter(isLogin).map(e=>({...e,action:e.status===302?'success':'fail',user:''}))].sort((a,b)=>a.time-b.time);
+    const fails=attempts.filter(e=>e.action==='fail');
+    if ((r=burst(fails,LIMITS.brute[1],LIMITS.brute[0]))) add('high','Brute-force login attempts',ip,r.hits,`${r.n} failures in 5 minutes`);
+    if ((r=burst(fails.filter(e=>e.user),LIMITS.spray[1],LIMITS.spray[0],e=>e.user))) add('high','Password spraying',ip,r.hits,`${r.n} usernames tried in 10 minutes`);
+    let lo=0, hi=0;
+    for (const s of attempts.filter(e=>e.action==='success')){
+      while (hi<fails.length && fails[hi].time<=s.time) hi++;
+      while (lo<hi && s.time-fails[lo].time>LIMITS.compromise[1]*60000) lo++;
+      const prior={length:hi-lo};
+      if (prior.length>=LIMITS.compromise[0]){ add('critical','Successful login after repeated failures',ip,[...fails.slice(lo,hi),s],`${prior.length} failures, then success${s.user?' as '+s.user:''}`); break; }
+    }
+  }
+  const rank={critical:0,high:1,medium:2,low:3};
+  return alerts.sort((a,b)=>rank[a.severity]-rank[b.severity]||b.count-a.count);
+}
+
+/* ---------- synthetic samples (documentation IP ranges only) ---------- */
+function samples(){
+  const base=Date.UTC(2026,11,16,14,0,0), p=n=>String(n).padStart(2,'0');
+  const names=Object.keys(MON);
+  const web=(ip,s,method,path,status,ua='Mozilla/5.0')=>{const d=new Date(base+s*1000);
+    return `${ip} - - [${p(d.getUTCDate())}/${names[d.getUTCMonth()]}/2026:${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())} +0000] "${method} ${path} HTTP/1.1" ${status} 512 "-" "${ua}"`;};
+  const a=[];
+  for(let i=0;i<60;i++) a.push(web('192.0.2.'+(10+i%8), i*40, 'GET', ['/','/about','/news','/style.css','/search?q=union+station'][i%5], 200));
+  for(let i=0;i<14;i++) a.push(web('203.0.113.50', 300+i*5,'POST','/wp-login.php',200));
+  a.push(web('203.0.113.50',375,'POST','/wp-login.php',302));
+  a.push(web('198.51.100.7',600,'GET',"/item.php?id=1%27%20OR%20%271%27=%271",200,'sqlmap/1.8'));
+  a.push(web('198.51.100.7',602,'GET','/item.php?id=1+UNION+SELECT+1,2,3',500,'sqlmap/1.8'));
+  a.push(web('198.51.100.8',700,'GET','/?s=%3Cscript%3Ealert(1)%3C/script%3E',200));
+  a.push(web('198.51.100.8',705,'GET','/download?file=..%2F..%2Fetc%2Fpasswd',403));
+  a.push(web('198.51.100.9',800,'GET','/.env',200));
+  for(let i=0;i<25;i++) a.push(web('198.51.100.9',801+i,'GET','/old'+i+'.php',404));
+  const s=(t,proc,msg)=>`2026-12-16T${t}+00:00 web01 ${proc}[411]: ${msg}`;
+  const b=[s('13:00:01','sshd','Accepted publickey for deploy from 192.0.2.20 port 50000 ssh2')];
+  ['admin','test','oracle','git','postgres','ubuntu'].forEach((u,i)=>b.push(s('15:00:'+p(i*5),'sshd',`Failed password for invalid user ${u} from 203.0.113.99 port 4000${i} ssh2`)));
+  for(let i=0;i<8;i++) b.push(s('15:01:'+p(i*5),'sshd',`Failed password for root from 203.0.113.99 port 4100${i} ssh2`));
+  b.push(s('15:02:00','sshd','Accepted password for root from 203.0.113.99 port 42000 ssh2'));
+  b.push(s('15:03:00','useradd','new user: name=svc_backup, UID=1002, GID=1002'));
+  const c=['[16-Dec-2026 15:10:00 UTC] PHP Notice:  Undefined index: page in /var/www/html/wp-content/themes/x/index.php on line 4',
+    "[16-Dec-2026 15:11:00 UTC] PHP Warning:  system(): in /var/www/html/wp-content/uploads/2026/12/x.php(1) : eval()'d code on line 1"];
+  return {'sample-access.log':a.join('\n'),'sample-auth.log':b.join('\n'),'sample-debug.log':c.join('\n')};
+}
+return {parse, detect, samples};
+})();
+if (typeof module!=='undefined') module.exports=GT;
+
+const $=id=>document.getElementById(id);
+// Log content is attacker-controlled: it only ever reaches the page through textContent.
+function el(tag,cls,...kids){const n=document.createElement(tag);if(cls)n.className=cls;n.append(...kids);return n;}
+const SEV=['critical','high','medium','low'];
+const HELP={
+'Successful login after repeated failures':['Someone failed many times and then got in. Treat the account as compromised.',['Lock or reset the account and end its active sessions','Check what it did after the login time','Block the source IP and turn on multi-factor authentication','On WordPress, confirm it: a redirect after login is a strong sign, not proof']],
+'Possible web shell execution':['PHP appears to be running from a place it should not. An attacker may have code on the server.',['Isolate the site and preserve copies of the files and logs','Inspect the named file and compare the site with a clean copy','Rotate all passwords and keys, then find how the file got there']],
+'Sensitive file probing':['Someone requested files that often hold secrets or admin tools.',['If any request returned 2xx, open that path and confirm what it serves','Rotate any exposed credentials','Deny web access to .env, .git and backup files']],
+'PHP file requested in uploads folder':['Uploads folders should not serve runnable PHP.',['Check whether the file exists and inspect it','Disable PHP execution in the uploads folder']],
+'Brute-force login attempts':['One address is guessing passwords.',['Block or rate-limit the IP','Enable multi-factor authentication and lockout','For SSH, use keys and disable password login']],
+'Password spraying':['One address is trying many usernames.',['Block the IP','Check whether any of those accounts logged in','Require strong passwords and multi-factor authentication']],
+'SQL injection attempt':['A request tried to manipulate your database.',['Check the response and database logs for signs it worked','Use parameterized queries on the targeted page','Update the CMS and plugins, and consider a WAF rule']],
+'Cross-site scripting attempt':['A request tried to inject script into a page.',['Check whether the page reflects the input unescaped','Escape output and add a Content Security Policy']],
+'Path traversal attempt':['A request tried to read files outside the web folder.',['Confirm no file contents were returned','Validate file parameters against an allowed list']],
+'Command injection attempt':['A request tried to run commands on the server.',['Check for unexpected processes, files and scheduled jobs','Patch the targeted component']],
+'Traffic flood':['One address sent a very high volume of requests.',['Confirm it is not your own monitoring or a search crawler','Rate-limit or block it at your CDN, WAF or firewall']],
+'Directory scanning (404 burst)':['Someone is guessing which pages and files exist.',['Block the IP if it is not a known crawler','Check for any 2xx responses among its other requests']],
+'XML-RPC abuse':['xmlrpc.php is often used to guess WordPress passwords.',['Disable XML-RPC if nothing needs it','Otherwise rate-limit it']],
+'WordPress user enumeration':['Someone is collecting your usernames.',['Restrict the users REST endpoint and author archives','Make sure exposed accounts have strong passwords and multi-factor authentication']],
+'Firewall rule triggered (ModSecurity)':['Your web firewall matched a request.',['Read the rule message in the evidence','Check the access log to see whether the request was blocked','Review the source address for other alerts']],
+'Known scanner tool':['The request identifies itself as a security scanner.',['If you did not schedule this scan, block the IP','Review its other alerts first']],
+'Direct root login':['Root signed in directly.',['Confirm this was an authorized person','Set PermitRootLogin no and use sudo instead']],
+'Failed or unauthorized sudo':['An account tried and failed to get admin rights.',['Ask the account owner','Review who is allowed to use sudo']],
+'New account created':['A new account appeared.',['Confirm someone authorized it','If not, disable it and investigate how it was created']],
+'Account added to privileged group':['An account gained admin rights.',['Confirm the change was approved','If not, remove the rights and investigate']],
+'Database syntax errors (possible SQLi)':['Database errors can mean someone is probing for SQL injection.',['Match the error times to web requests','Fix the failing query']]
+};
+const state={events:[],alerts:[],shown:[],notes:[],ignored:0,badAllow:[],users:[]};
+
+const ip4=s=>{const p=s.split('.');return p.length===4&&p.every(x=>/^\d{1,3}$/.test(x)&&+x<256)?p.reduce((a,x)=>a*256 + +x,0):null;};
+function allowRules(){
+  const ok=[],bad=[];
+  for(const t of $('allow').value.split(/[\s,]+/).filter(Boolean)){
+    const [a,bits]=t.split('/'), n=ip4(a);
+    if(bits===undefined){ if(n!==null||/^[0-9a-f:.]+$/i.test(a)&&a.includes(':')) ok.push(ip=>ip.toLowerCase()===a.toLowerCase()); else bad.push(t); }
+    else if(n!==null&&/^\d+$/.test(bits)&&+bits>=8&&+bits<=32){const size=2**(32-bits);ok.push(ip=>{const m=ip4(ip);return m!==null&&Math.floor(m/size)===Math.floor(n/size);});}
+    else bad.push(t);
+  }
+  state.badAllow=bad; return ok;
+}
+
+const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+let cache=new Map();
+function token(kind,v){const k=kind+v;if(!cache.has(k))cache.set(k,`[${kind}-${cache.size+1}]`);return cache.get(k);}
+function mask(s){
+  s=String(s); if(!$('mask').checked) return s;
+  s=s.replace(/[\w.+-]+(@|%40)[\w-]+\.[\w.-]+/gi,m=>token('email',m))
+   .replace(/((?:token|key|api_?key|pass(?:word|wd)?|pwd|secret|session(?:id)?|sid|auth|nonce|code|sig)=)[^&\s"';]+/gi,(m,k)=>k+'[hidden]')
+   .replace(/("(?:authorization|cookie|token|password|api_?key)"\s*:\s*")[^"]*/gi,'$1[hidden]')
+   .replace(/\b(Bearer|Basic)\s+[\w.+\/=-]+/g,'$1 [hidden]')
+   .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,m=>token('ip',m))
+   .replace(/(?<![\w:])(?:[0-9a-f]{1,4}:){2,7}:?(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)?(?![\w:])/gi,m=>/[a-f]|::|(:.*){3}/i.test(m)?token('ip',m):m);
+  for(const u of state.oddUsers||[]) if(s.includes(u)) s=s.split(u).join(token('user',u));
+  if(state.userSet) s=s.replace(/(?<!\[)[\p{L}\p{N}_.$-]+(?![\]\p{L}\p{N}_$-])/gu,w=>{const b=w.replace(/\.+$/,'');return state.userSet.has(b)?token('user',b)+w.slice(b.length):w;});
+  return s;
+}
+
+const when=t=>new Date(t).toISOString().replace('T',' ').slice(0,19)+' UTC';
+
+function analyze(){
+  const rules=allowRules();
+  const kept=state.events.filter(e=>!(e.ip&&rules.some(r=>r(e.ip))));
+  state.ignored=state.events.length-kept.length; state.kept=kept;
+  state.alerts=GT.detect(kept);
+  const users=new Set(state.events.map(e=>e.user).filter(u=>u&&u!=='-'&&u.length>1));
+  state.userSet=users;
+  state.oddUsers=[...users].filter(u=>!/^[\p{L}\p{N}_.$-]+$/u.test(u)).sort((x,y)=>y.length-x.length).slice(0,500);
+  render();
+}
+
+function filtered(){
+  const q=$('q').value.trim().toLowerCase(), sev=$('sev').value, kind=$('kind').value;
+  return state.alerts.filter(a=>(!sev||a.severity===sev)&&(!kind||a.kind===kind)&&
+    (!q||mask([a.title,a.ip,a.detail,...a.evidence].join(' ')).toLowerCase().includes(q)));
+}
+
+function timeline(){
+  const box=$('timeline'); box.replaceChildren();
+  const ev=state.kept; if(!ev.length) return;
+  let min=Infinity,max=-Infinity; for(const e of ev){if(e.time<min)min=e.time;if(e.time>max)max=e.time;}
+  const N=40,w=(max-min)/N||1, flagged=new Set(state.alerts.flatMap(a=>a.hits).map(h=>h.file+':'+h.line));
+  const all=Array(N).fill(0), bad=Array(N).fill(0);
+  for(const e of ev){const i=Math.min(N-1,Math.floor((e.time-min)/w));all[i]++;if(flagged.has(e.file+':'+e.line))bad[i]++;}
+  const top=Math.max(...all);
+  const bars=el('div','bars');
+  all.forEach((n,i)=>{const col=el('div','col'),ok=el('i','ok'),no=el('i','no');
+    ok.style.height=(n-bad[i])/top*100+'%'; no.style.height=bad[i]/top*100+'%';
+    col.title=`${when(min+i*w)}: ${n} events, ${bad[i]} flagged`; col.append(no,ok); bars.append(col);});
+  box.append(bars,el('div','axis',el('span','',when(min)),el('span','',`peak ${top} per bar`),el('span','',when(max))));
+}
+
+function topIps(){
+  const by=new Map();
+  for(const a of state.alerts) for(const h of a.hits) if(h.ip){ if(!by.has(h.ip))by.set(h.ip,new Set()); by.get(h.ip).add(h.file+':'+h.line); }
+  const rows=[...by].map(([ip,s])=>[ip,s.size]).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  $('ips').replaceChildren(...rows.map(([ip,n])=>{const b=el('button','ip'),bar=el('i','');
+    bar.style.width=n/rows[0][1]*100+'%';
+    b.append(el('span','',mask(ip)),el('span','track',bar),el('span','',String(n)));
+    b.onclick=()=>{$('q').value=mask(ip);renderAlerts();$('alerts').scrollIntoView();};return b;}));
+  if(!rows.length)$('ips').textContent='No flagged addresses.';
+}
+
+function renderAlerts(){
+  const list=filtered(); state.shown=list;
+  $('count').textContent=`${list.length} of ${state.alerts.length} alerts`+(list.length>200?' (first 200 shown; narrow the filters or export CSV)':'');
+  $('list').replaceChildren(...list.slice(0,200).map(a=>{
+    const [meaning,steps]=HELP[a.title]||['',[]];
+    const card=el('article','a '+a.severity,
+      el('h3','',el('span','badge',a.severity),' '+a.title),
+      el('div','meta',mask(`${a.ip} · ${a.count} events · ${when(a.first)} to ${when(a.last)}`)));
+    if(a.detail) card.append(el('p','',mask(a.detail)));
+    card.append(el('p','',meaning));
+    card.append(el('details','',el('summary','','Next steps'),el('ol','',...steps.map(s=>el('li','',s)))));
+    card.append(el('details','',el('summary','',`Evidence (${a.evidence.length} of ${a.count} lines)`),el('pre','',a.evidence.map(mask).join('\n'))));
+    return card;}));
+  if(!list.length)$('list').textContent=!state.events.length?'Nothing was analyzed.':state.alerts.length?'No alerts match these filters.':'No alerts from these rules. That does not prove the site is clean.';
+}
+
+function render(){
+  cache=new Map(); $('results').hidden=false;
+  const c=Object.fromEntries(SEV.map(s=>[s,state.alerts.filter(a=>a.severity===s).length]));
+  $('cards').replaceChildren(...[['Events',state.kept.length,''],['Critical',c.critical,'critical'],['High',c.high,'high'],['Medium',c.medium,'medium']]
+    .map(([l,n,k])=>el('div','card '+k,el('b','',n.toLocaleString()),el('span','',l))));
+  let msg=state.notes.join(' | ');
+  if(state.ignored) msg+=` | allowlist hid ${state.ignored} events`;
+  if(state.badAllow.length) msg+=` | ignored invalid allowlist entries: ${state.badAllow.join(', ')}`;
+  if(!state.events.length) msg+=' | WARNING: nothing could be read, so nothing was checked. See "Logs it can read".';
+  $('status').textContent=msg;
+  timeline(); topIps(); renderAlerts();
+}
+
+function ingest(files){
+  state.events=[]; state.notes=[]; $('q').value=''; $('sev').value=''; $('kind').value='';
+  for(const [name,text] of Object.entries(files)){
+    const r=GT.parse(text,name); for(const e of r.events) state.events.push(e);
+    state.notes.push(`${name}: ${r.format}, ${r.events.length} events, ${r.skipped} skipped`);
+  }
+  analyze();
+}
+async function load(list){
+  const files=Object.create(null); let total=0;
+  for(const f of list){ total+=f.size; if(total>50e6){$('status').textContent='Over 50 MB in total. Load fewer or smaller files.';return;} }
+  $('status').textContent='Reading...';
+  try{ for(const f of list) { let name=f.name,i=2; while(name in files) name=`${f.name} (${i++})`; files[name]=await f.text(); } ingest(files); }
+  catch(e){ $('status').textContent='Could not read those files: '+e.message; }
+}
+const cell=v=>{let s=String(v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
+function toCsv(){
+  return [['severity','alert','source','events','first_seen','last_seen','detail','next_steps','evidence'],
+    ...state.shown.map(a=>[a.severity,a.title,mask(a.ip),a.count,when(a.first),when(a.last),mask(a.detail),(HELP[a.title]?.[1]||[]).join('; '),a.evidence.map(mask).join('\n')])]
+    .map(r=>r.map(cell).join(',')).join('\r\n');
+}
+
+$('pick').onchange=e=>{load([...e.target.files]);e.target.value='';};
+$('demo').onclick=()=>ingest(GT.samples());
+for(const ev of ['dragover','dragleave','drop']) document.addEventListener(ev,e=>{e.preventDefault();$('drop').classList.toggle('over',ev==='dragover');if(ev==='drop'&&e.dataTransfer.files.length)load([...e.dataTransfer.files]);});
+for(const id of ['q','sev','kind']) $(id).oninput=renderAlerts;
+$('mask').onchange=()=>{$('q').value='';if(state.kept)render();};
+$('apply').onclick=()=>{if(state.events.length)analyze();};
+$('csv').onclick=()=>{const u=URL.createObjectURL(new Blob(['\ufeff'+toCsv()],{type:'text/csv'})),a=el('a','');a.href=u;a.download='glasstriage-alerts.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
+let opened=[];
+addEventListener('beforeprint',()=>{opened=[...document.querySelectorAll('details:not([open])')];opened.forEach(d=>d.open=true);});
+addEventListener('afterprint',()=>opened.forEach(d=>d.open=false));
+$('pdf').onclick=()=>print();
+</script></body></html>
